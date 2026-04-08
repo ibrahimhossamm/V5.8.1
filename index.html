@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>نظام التحميل</title>
+
+<style>
+body { font-family: sans-serif; background:#f5f5f5; padding:10px }
+.card { background:#fff; padding:10px; margin:8px 0; border-radius:8px }
+button { padding:6px 10px; margin:3px }
+input { padding:6px; margin:3px; width:95% }
+
+.not_started { background:#eee }
+.in_progress { background:#fff3cd }
+.completed { background:#d4edda }
+</style>
+</head>
+
+<body>
+
+<h3>جلسات التحميل</h3>
+
+<input id="driverName" placeholder="اسم السائق">
+<input id="date" type="date">
+<button onclick="createSession()">+ جلسة</button>
+
+<div id="sessions"></div>
+
+<hr>
+
+<div id="sessionView" style="display:none">
+  <h3 id="sessionTitle"></h3>
+
+  <button onclick="showTab('load')">تحميل</button>
+  <button onclick="showTab('count')">جرد</button>
+  <button onclick="showTab('evaluate')">تقييم</button>
+
+  <div id="loadTab"></div>
+  <div id="countTab" style="display:none"></div>
+  <div id="evaluateTab" style="display:none"></div>
+</div>
+
+<script>
+let sessions = [];
+let currentSession = null;
+
+function createSession(){
+  const name = document.getElementById('driverName').value;
+  const date = document.getElementById('date').value;
+
+  if(!name || !date){
+    alert('أدخل اسم السائق والتاريخ');
+    return;
+  }
+
+  const session = {
+    id: Date.now(),
+    name,
+    date,
+    items: [],
+    status: 'not_started'
+  };
+
+  sessions.push(session);
+  renderSessions();
+}
+
+function renderSessions(){
+  const container = document.getElementById('sessions');
+
+  sessions.sort((a,b)=>{
+    const order = {in_progress:1, not_started:2, completed:3};
+    return order[a.status] - order[b.status];
+  });
+
+  container.innerHTML = '';
+
+  sessions.forEach(s=>{
+    const div = document.createElement('div');
+    div.className = 'card ' + s.status;
+
+    div.innerHTML = `
+      <b>${s.name}</b><br>
+      تاريخ: ${s.date}<br>
+      حالة: ${s.status}
+    `;
+
+    div.onclick = ()=> openSession(s);
+    container.appendChild(div);
+  });
+}
+
+function openSession(s){
+  currentSession = s;
+
+  document.getElementById('sessionView').style.display = 'block';
+  document.getElementById('sessionTitle').innerText = s.name + ' - ' + s.date;
+
+  renderLoad();
+  renderCount();
+  renderEvaluate();
+}
+
+function showTab(tab){
+  document.getElementById('loadTab').style.display='none';
+  document.getElementById('countTab').style.display='none';
+  document.getElementById('evaluateTab').style.display='none';
+
+  if(tab==='load') document.getElementById('loadTab').style.display='block';
+  if(tab==='count') document.getElementById('countTab').style.display='block';
+  if(tab==='evaluate') document.getElementById('evaluateTab').style.display='block';
+}
+
+function renderLoad(){
+  const div = document.getElementById('loadTab');
+  div.innerHTML = `
+    <h4>تحميل</h4>
+    <input id="itemName" placeholder="الصنف">
+    <input id="qty" type="number" placeholder="الكمية">
+    <button onclick="addItem()">إضافة</button>
+  `;
+}
+
+function addItem(){
+  const name = document.getElementById('itemName').value;
+  const qty = document.getElementById('qty').value;
+
+  if(!name || !qty) return;
+
+  currentSession.items.push({
+    name,
+    loaded: qty,
+    counted: 0,
+    delivered: 0
+  });
+
+  renderCount();
+}
+
+function renderCount(){
+  const div = document.getElementById('countTab');
+  div.innerHTML = '<h4>جرد</h4>';
+
+  currentSession.items.forEach((item,i)=>{
+    div.innerHTML += `
+      <div class="card">
+        ${item.name}<br>
+        <input type="number" placeholder="جرد" onchange="updateCount(${i}, this.value)">
+      </div>
+    `;
+  });
+}
+
+function updateCount(i,val){
+  currentSession.items[i].counted = val;
+
+  if(val > 0) currentSession.status = 'in_progress';
+
+  if(currentSession.items.every(x => x.counted > 0)){
+    currentSession.status = 'completed';
+  }
+
+  renderSessions();
+}
+
+function renderEvaluate(){
+  const div = document.getElementById('evaluateTab');
+  div.innerHTML = '<h4>تقييم (مكتبي)</h4>';
+
+  currentSession.items.forEach((item,i)=>{
+    div.innerHTML += `
+      <div class="card">
+        ${item.name}<br>
+        <input type="number" placeholder="تم التسليم" onchange="updateDelivered(${i}, this.value)">
+      </div>
+    `;
+  });
+}
+
+function updateDelivered(i,val){
+  currentSession.items[i].delivered = val;
+}
+</script>
+
+</body>
+</html>
